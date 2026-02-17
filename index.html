@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>SHOOTING GOT V64</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&display=swap');
+        body { margin: 0; overflow: hidden; background: #050505; font-family: 'M PLUS Rounded 1c', sans-serif; touch-action: none; color: white; user-select: none; -webkit-user-select: none; }
+        canvas { display: block; width: 100%; height: 100%; }
+        .screen { position: absolute; inset: 0; background: rgba(0,0,0,0.95); display: none; flex-direction: column; align-items: center; justify-content: flex-start; padding: 20px; z-index: 100; overflow-y: auto; }
+        #auth-screen { justify-content: center; }
+        h1 { color: #ff0055; font-size: 40px; text-shadow: 0 0 10px #ff0055; text-align: center; margin-bottom: 20px; }
+        h2 { color: #00d4ff; text-shadow: 0 0 10px #00d4ff; margin-top: 10px; }
+        
+        .btn { width: 90%; max-width: 350px; padding: 12px; margin: 8px 0; font-size: 16px; font-weight: bold; color: white; background: #333; border: 2px solid #666; border-radius: 8px; cursor: pointer; position: relative; display: flex; align-items: center; justify-content: center; text-align: center; font-family: inherit; transition: transform 0.1s; }
+        .btn:active { transform: scale(0.98); }
+        .btn-blue { background: #0044aa; border-color: #0088ff; box-shadow: 0 4px 0 #002266; }
+        .btn-red { background: #aa0000; border-color: #ff4444; box-shadow: 0 4px 0 #660000; }
+        .btn-green { background: #008800; border-color: #00ff00; box-shadow: 0 4px 0 #004400; }
+        .btn:disabled { opacity: 0.5; filter: grayscale(1); transform: none; box-shadow: none; }
+
+        input { width: 200px; padding: 10px; font-size: 24px; text-align: center; margin-bottom: 20px; background: #222; border: 2px solid #fff; color: white; border-radius: 8px; font-family: inherit; }
+
+        .gear-container { display: flex; gap: 10px; margin: 20px 0; }
+        .gear-box { width: 80px; height: 80px; border: 2px solid #444; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; background: #111; cursor: pointer; }
+        .gear-box b { font-size: 12px; margin-bottom: 4px; text-align: center; }
+
+        .shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; width: 100%; max-width: 500px; padding-bottom: 40px; }
+        .shop-item { background: #222; border: 1px solid #555; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 80px; position: relative; }
+        .shop-tag { position: absolute; top: 0; right: 0; background: #ffd700; color: black; font-size: 10px; padding: 2px 6px; border-bottom-left-radius: 8px; font-weight: bold; }
+        
+        .rarity-white { border-color: #fff; color: #fff; box-shadow: 0 0 5px #fff; }
+        .rarity-blue { border-color: #00f; color: #aaf; box-shadow: 0 0 5px #00f; }
+        .rarity-purple { border-color: #d0f; color: #f0f; box-shadow: 0 0 8px #d0f; }
+        .rarity-gold { border-color: #fd0; color: #fd0; box-shadow: 0 0 10px #fd0; background: rgba(50,40,0,0.5); }
+        .rarity-platinum { border-color: #fff; color: #eef; box-shadow: 0 0 15px #aff; background: linear-gradient(135deg, #333, #666); }
+
+        #hud { position: absolute; top: 10px; right: 10px; text-align: right; pointer-events: none; z-index: 10; font-family: monospace; }
+        #hud-money { font-size: 24px; color: #0f0; text-shadow: 1px 1px 0 #000; }
+        #hud-phase { position: absolute; bottom: 10px; left: 10px; font-size: 20px; color: #fff; pointer-events: none; z-index: 10; }
+        #msg-area { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: red; font-size: 24px; font-weight: bold; pointer-events: none; text-shadow: 2px 2px 0 #000; z-index: 20; white-space: nowrap;}
+    </style>
+</head>
+<body>
+    <div id="auth-screen" class="screen" style="display: flex;">
+        <h1>SHOOTING<br>GOT V64</h1>
+        <input type="tel" id="pass-input" maxlength="8" placeholder="8桁の数字" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+        <button class="btn btn-blue" onclick="auth('login')">ログイン</button>
+        <button class="btn btn-green" onclick="auth('new')">新規作成</button>
+        <div style="margin-top:20px; font-size:12px; color:#aaa;">※V63のデータを保持しています</div>
+    </div>
+
+    <div id="menu-screen" class="screen">
+        <h2>MAIN MENU</h2>
+        <div id="hi-score" style="color:#fd0; margin-bottom:10px;">HI-SCORE: ¥0</div>
+        
+        <div class="gear-container">
+            <div id="slot-head" class="gear-box" onclick="openEquip('head')">HEAD<br><span>-</span></div>
+            <div id="slot-body" class="gear-box" onclick="openEquip('body')">BODY<br><span>-</span></div>
+            <div id="slot-legs" class="gear-box" onclick="openEquip('legs')">LEGS<br><span>-</span></div>
+        </div>
+
+        <button class="btn btn-red" onclick="startGame()">MISSION START</button>
+        <button class="btn" onclick="openAchieve()">実績 (ACHIEVEMENTS)</button>
+        <button class="btn" onclick="openHelp()">ヘルプ / HELP</button>
+    </div>
+
+    <div id="equip-screen" class="screen">
+        <h2>EQUIPMENT</h2>
+        <div id="equip-list" class="shop-grid"></div>
+        <button class="btn" onclick="backToMenu()">戻る</button>
+    </div>
+
+    <div id="shop-screen" class="screen">
+        <h2 style="color:#fd0;">PHASE SHOP</h2>
+        <div style="font-size:20px; color:#0f0; margin-bottom:10px;" id="shop-money">¥0</div>
+        <div id="shop-list" class="shop-grid"></div>
+        <button class="btn btn-blue" onclick="closeShop()">BATTLE START</button>
+    </div>
+
+    <div id="achieve-screen" class="screen">
+        <h2>ACHIEVEMENTS</h2>
+        <div id="achieve-list" style="width:100%; max-width:500px;"></div>
+        <button class="btn" onclick="backToMenu()">戻る</button>
+    </div>
+
+    <div id="hud">
+        <div id="hud-money">¥0</div>
+        <div id="hud-time" style="font-size:30px; color:#ff0;">30</div>
+    </div>
+    <div id="hud-phase">PHASE: 1</div>
+    <div id="msg-area"></div>
+
+    <canvas id="cvs"></canvas>
+
+    <script>
+        // --- データ定義 ---
+        const GEAR_DATA = {
+            // Head
+            'h_ribbon': { name:'リボン', type:'head', rare:'white', p:0.1, desc:'威力+0.1' },
+            'h_cap': { name:'野球帽', type:'head', rare:'white', p:0.1, desc:'威力+0.1' },
+            'h_leather': { name:'革のヘルム', type:'head', rare:'white', f:0.05, desc:'連射+0.05' },
+            'h_helmet': { name:'ヘルメット', type:'head', rare:'white', skill:'growth_p', desc:'10秒毎に威力+0.0075' },
+            'h_stone': { name:'石のヘルム', type:'head', rare:'blue', p:0.25, desc:'威力+0.25' },
+            'h_iron': { name:'鉄メット', type:'head', rare:'blue', f:0.1, desc:'連射+0.1' },
+            'h_knight': { name:'騎士の兜', type:'head', rare:'purple', p:0.25, f:0.05, desc:'威力+0.25 連射+0.05' },
+            'h_gold': { name:'金のヘルム', type:'head', rare:'purple', p:0.5, desc:'威力+0.5' },
+            'h_strong': { name:'強めのヘルム', type:'head', rare:'purple', p:0.4, skill:'boss_killer', desc:'威力+0.4 ボスダメ1.1倍' },
+            'h_venus': { name:'ヴィーナス冠', type:'head', rare:'gold', p:0.5, skill:'revive', desc:'威力+0.5 1回全消滅復活' },
+            'h_dia': { name:'ダイヤヘルム', type:'head', rare:'gold', p:0.75, f:0.25, desc:'威力+0.75 連射+0.25' },
+            'h_crown': { name:'冠', type:'head', rare:'platinum', p:0.5, f:0.1, size:1.25, skill:'stop_time', desc:'威力+0.5 9秒毎に敵1秒停止' },
+            // Body
+            'b_clothes': { name:'洋服', type:'body', rare:'white', p:0.1, desc:'威力+0.1' },
+            'b_leather': { name:'革の鎧', type:'body', rare:'white', f:0.05, desc:'連射+0.05' },
+            'b_iron': { name:'鉄の鎧', type:'body', rare:'blue', p:0.25, desc:'威力+0.25' },
+            'b_vest': { name:'防弾チョッキ', type:'body', rare:'blue', p:0.15, skill:'weak_boss', desc:'威力+0.15 ボスHP0.9倍' },
+            'b_water': { name:'水タンク', type:'body', rare:'blue', skill:'water', desc:'5秒毎にHP-5%の水球' },
+            'b_suit': { name:'スーツ', type:'body', rare:'purple', skill:'rich', desc:'開始¥+300 店5%引' },
+            'b_gold': { name:'金の鎧', type:'body', rare:'purple', p:0.5, desc:'威力+0.5' },
+            'b_dia': { name:'ダイヤの鎧', type:'body', rare:'gold', p:0.75, f:0.25, desc:'威力+0.75 連射+0.25' },
+            'b_dragon': { name:'ドラゴンの鎧', type:'body', rare:'gold', p:0.5, skill:'dragon_buff', desc:'5秒毎に1秒威力1.5倍' },
+            'b_king': { name:'王の装束', type:'body', rare:'platinum', p:0.5, f:0.1, size:1.25, skill:'king_buff', desc:'25秒毎に5秒全2倍' },
+            // Legs
+            'l_sandal': { name:'サンダル', type:'legs', rare:'white', p:0.1, desc:'威力+0.1' },
+            'l_sock': { name:'靴下', type:'legs', rare:'white', f:0.05, desc:'連射+0.05' },
+            'l_iron': { name:'鉄の靴', type:'legs', rare:'blue', p:0.25, desc:'威力+0.25' },
+            'l_fast': { name:'瞬足', type:'legs', rare:'blue', skill:'cd_cut', desc:'CT 0.97倍' },
+            'l_tights': { name:'タイツ', type:'legs', rare:'blue', f:0.1, desc:'連射+0.1' },
+            'l_lavender': { name:'ラベンダー', type:'legs', rare:'purple', skill:'lavender', desc:'9秒毎に1秒連射3倍' },
+            'l_sonic': { name:'ソニック靴', type:'legs', rare:'purple', f:0.3, desc:'連射+0.3' },
+            'l_king': { name:'キング足', type:'legs', rare:'gold', skill:'king_bomb', desc:'7秒毎に全敵10%ダメ' },
+            'l_dia': { name:'ダイヤの足', type:'legs', rare:'gold', p:0.75, f:0.25, desc:'威力+0.75 連射+0.25' },
+            'l_sking': { name:'超キング足', type:'legs', rare:'platinum', p:0.5, f:0.1, size:1.25, skill:'super_king_bomb', desc:'7秒毎に全敵15%ダメ' },
+        };
+
+        const SHOP_DEF = [
+            { id:'atk', name:'威力UP', type:'stat', cost:100, scale:1.25, val:0.25 },
+            { id:'spd', name:'連射UP', type:'stat', cost:100, scale:1.5, val:0.1, max:15 },
+            { id:'size', name:'弾サイズ', type:'stat', cost:100, scale:1.5, val:0.1, max:10 },
+            
+            { id:'poison', name:'毒', cost:500, super:{ id:'s_poison', name:'(超)猛毒', cost:6000 } },
+            { id:'missile', name:'ミサイル', cost:1500, super:{ id:'s_missile', name:'(超)核ミサイル', cost:30000 } },
+            { id:'bite', name:'噛み砕き', cost:400, super:{ id:'s_bite', name:'(超)ライオン', cost:6000 } },
+            { id:'laser', name:'横薙レーザー', cost:1500, super:{ id:'s_laser', name:'(超)灼熱レーザー', cost:10000 } },
+            { id:'beam', name:'高出力ビーム', cost:1800, super:{ id:'s_beam', name:'(超)破滅ビーム', cost:15000 } },
+            { id:'wave', name:'刀波', cost:1200, super:{ id:'s_wave', name:'(超)剣豪', cost:8000 } },
+            { id:'eternity', name:'永遠', cost:100000 },
+            { id:'freeze', name:'氷結停止弾', cost:800 },
+            { id:'pierce', name:'貫通弾', cost:1400 },
+            { id:'rico', name:'跳弾', cost:750 },
+            { id:'crit', name:'クリティカル', cost:800, super:{ id:'s_crit', name:'(超)超クリティカル', cost:25000 } },
+            { id:'bh', name:'ブラックホール', cost:1500 },
+            { id:'double', name:'二連装銃', cost:2000, super:{ id:'triple', name:'(超)三連装銃', cost:30000 } },
+            { id:'grav', name:'重力ゾーン', cost:1000, super:{ id:'s_grav', name:'(超)超重力', cost:15000 } },
+            { id:'rose', name:'バラの香り', cost:750, super:{ id:'s_rose', name:'(超)花束の香り', cost:10000 } }
+        ];
+
+        // --- グローバル変数 ---
+        const SAVE_KEY = 'gemini_rpg_v63'; // データ維持
+        let ctx, cvs;
+        let currentUser = null; // { id, data }
+        let state = 'auth'; // auth, menu, shop, game, pause
+        let game = null;
+        let lastTime = 0;
+
+        window.onload = () => {
+            cvs = document.getElementById('cvs');
+            ctx = cvs.getContext('2d');
+            window.addEventListener('resize', resize);
+            resize();
+            requestAnimationFrame(loop);
+            
+            // 開発用ショートカット（リリース時は削除）
+            // auth('new'); 
+        };
+
+        function resize() {
+            cvs.width = window.innerWidth;
+            cvs.height = window.innerHeight;
+        }
+
+        // --- セーブ/ロードシステム ---
+        function loadData() {
+            try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } 
+            catch(e) { console.error(e); return {}; }
+        }
+        function saveData() {
+            if(!currentUser) return;
+            const db = loadData();
+            db[currentUser.id] = currentUser.data;
+            localStorage.setItem(SAVE_KEY, JSON.stringify(db));
+        }
+
+        function auth(mode) {
+            const input = document.getElementById('pass-input');
+            const id = input.value;
+            if(id.length !== 8) { alert('8桁の数字を入力してください'); return; }
+            
+            const db = loadData();
+            if(mode === 'new') {
+                if(db[id]) { alert('そのIDは既に使用されています'); return; }
+                const newData = {
+                    money: 0, hiScore: 0, kills: 0, maxPhase: 1,
+                    inventory: Object.keys(GEAR_DATA), // 全装備所持（テスト用、実際は空配列でガチャ等）
+                    equip: { head:null, body:null, legs:null },
+                    achievements: []
+                };
+                currentUser = { id: id, data: newData };
+                saveData();
+            } else {
+                if(!db[id]) { alert('データが見つかりません'); return; }
+                currentUser = { id: id, data: db[id] };
+                // データ補正（新機能用）
+                if(!currentUser.data.achievements) currentUser.data.achievements = [];
+                if(!currentUser.data.inventory) currentUser.data.inventory = []; 
+                // テスト用に全装備付与（既存ユーザーも）
+                currentUser.data.inventory = Object.keys(GEAR_DATA);
+            }
+            showScreen('menu-screen');
+            updateMenuUI();
+        }
+
+        // --- UI関連 ---
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            document.getElementById(id).style.display = 'flex';
+        }
+
+        function updateMenuUI() {
+            const d = currentUser.data;
+            document.getElementById('hi-score').innerText = `HI-SCORE: ¥${Math.floor(d.hiScore).toLocaleString()}`;
+            ['head','body','legs'].forEach(part => {
+                const eid = d.equip[part];
+                const box = document.getElementById(`slot-${part}`);
+                const span = box.querySelector('span');
+                if(eid && GEAR_DATA[eid]) {
+                    const g = GEAR_DATA[eid];
+                    span.innerText = g.name;
+                    box.className = `gear-box rarity-${g.rare}`;
+                } else {
+                    span.innerText = '-';
+                    box.className = 'gear-box';
+                }
+            });
+        }
+
+        function openEquip(part) {
+            const list = document.getElementById('equip-list');
+            list.innerHTML = '';
+            const inv = currentUser.data.inventory.filter(id => GEAR_DATA[id].type === part);
+            inv.forEach(id => {
+                const g = GEAR_DATA[id];
+                const btn = document.createElement('div');
+                btn.className = `shop-item rarity-${g.rare}`;
+                if(currentUser.data.equip[part] === id) btn.style.border = '3px solid #0f0';
+                btn.innerHTML = `<b>${g.name}</b><small>${g.desc}</small>`;
+                btn.onclick = () => {
+                    currentUser.data.equip[part] = id;
+                    saveData();
+                    updateMenuUI();
+                    backToMenu();
+                };
+                list.appendChild(btn);
+            });
+            showScreen('equip-screen');
+        }
+        
+        function backToMenu() { showScreen('menu-screen'); }
+
+        // --- 実績 ---
+        const ACHIEVEMENTS = [
+            { id:'ph5', txt:'PHASE 5到達', check: d=>d.maxPhase>=5 },
+            { id:'ph30', txt:'PHASE 30到達', check: d=>d.maxPhase>=30 },
+            { id:'kill100', txt:'100体撃破', check: d=>d.kills>=100 },
+            { id:'rich', txt:'所持金50,000円', check: d=>d.money>=50000 },
+            { id:'plat', txt:'白金装備所持', check: d=>d.inventory.some(i=>GEAR_DATA[i].rare==='platinum') }
+        ];
+        function checkAchieve() {
+            ACHIEVEMENTS.forEach(a => {
+                if(!currentUser.data.achievements.includes(a.id) && a.check(currentUser.data)) {
+                    currentUser.data.achievements.push(a.id);
+                    // alert(`実績解除: ${a.txt}`); // 邪魔なのでカット
+                }
+            });
+        }
+        function openAchieve() {
+            const list = document.getElementById('achieve-list');
+            list.innerHTML = '';
+            ACHIEVEMENTS.forEach(a => {
+                const unlocked = currentUser.data.achievements.includes(a.id);
+                const div = document.createElement('div');
+                div.className = 'btn';
+                div.style.background = unlocked ? '#554400' : '#222';
+                div.style.color = unlocked ? '#fd0' : '#777';
+                div.innerText = `${unlocked?'★':'🔒'} ${a.txt}`;
+                list.appendChild(div);
+            });
+            showScreen('achieve-screen');
+        }
+
+        // --- ゲームロジック ---
+        function startGame() {
+            // 初期化
+            const eq = currentUser.data.equip;
+            const gearSkills = {};
+            // 装備スキル抽出
+            [eq.head, eq.body, eq.legs].forEach(eid => {
+                if(eid && GEAR_DATA[eid].skill) gearSkills[GEAR_DATA[eid].skill] = true;
+            });
+            
+            const startMoney = gearSkills.rich ? 300 : 0;
+            const discount = gearSkills.rich ? 0.95 : 1.0;
+            
+            game = {
+                phase: 1,
+                money: startMoney,
+                time: 30,
+                tick: 0,
+                enemies: [],
+                bullets: [],
+                effects: [],
+                shop: {}, // { id: count/bool }
+                shopPrices: {},
+                skills: gearSkills,
+                discount: discount,
+                timers: {
+                    spawn: 0, shot: 0, water: 0, dragon: 0, king: 0, kingLeg: 0,
+                    rose: 0, laser: 0, beam: 0, wave: 0, bite: 0, missile: 0,
+                    revived: false
+                },
+                boss: null
+            };
+            
+            // Shop初期化
+            SHOP_DEF.forEach(item => {
+                game.shop[item.id] = 0; // count or 0/1 for bool
+                game.shopPrices[item.id] = item.cost;
+                if(item.super) {
+                    game.shop[item.super.id] = 0;
+                    game.shopPrices[item.super.id] = item.super.cost;
+                }
+            });
+
+            openShop();
+        }
+
+        function openShop() {
+            state = 'shop';
+            showScreen('shop-screen');
+            updateShopUI();
+        }
+
+        function updateShopUI() {
+            document.getElementById('shop-money').innerText = `¥${Math.floor(game.money)}`;
+            const list = document.getElementById('shop-list');
+            list.innerHTML = '';
+
+            SHOP_DEF.forEach(item => {
+                // 親アイテムかSuperアイテムか判定
+                let target = item;
+                let isSuper = false;
+                
+                // 親購入済みかつSuperありならSuper表示
+                if(item.super && game.shop[item.id]) {
+                    target = item.super;
+                    isSuper = true;
+                }
+                
+                // 購入済み（Superまたは単発）なら非表示？いや、MAX表示
+                const isMax = (target.max && game.shop[target.id] >= target.max) || (!target.max && game.shop[target.id]);
+                // スタッツアップは回数制限まで
+                
+                const btn = document.createElement('div');
+                const price = Math.floor(game.shopPrices[target.id] * game.discount);
+                btn.className = 'shop-item';
+                btn.innerHTML = `<b>${target.name}</b><span>${isMax ? 'MAX' : '¥'+price}</span>`;
+                if(isSuper) btn.innerHTML += `<div class="shop-tag">超</div>`;
+
+                if(!isMax && game.money >= price) {
+                    btn.onclick = () => {
+                        game.money -= price;
+                        if(target.type === 'stat') {
+                            game.shop[target.id]++;
+                            game.shopPrices[target.id] *= target.scale;
+                        } else {
+                            game.shop[target.id] = 1;
+                        }
+                        updateShopUI();
+                    };
+                    btn.style.borderColor = '#0f0';
+                    btn.style.cursor = 'pointer';
+                } else {
+                    btn.style.opacity = 0.5;
+                }
+                list.appendChild(btn);
+            });
+        }
+
+        function closeShop() {
+            document.querySelectorAll('.screen').forEach(s => s.style.display = 'none');
+            state = 'game';
+            game.time = 30;
+            game.boss = null;
+            
+            // Boss Phase Check
+            if(game.phase % 5 === 0) {
+                game.boss = {
+                    x: cvs.width/2 - 50, y: 50, w: 100, h: 100,
+                    hp: 500 * Math.pow(1.5, game.phase/5),
+                    maxHp: 500 * Math.pow(1.5, game.phase/5),
+                    dir: 1
+                };
+                if(game.skills.weak_boss) { game.boss.hp *= 0.9; game.boss.maxHp *= 0.9; }
+                game.enemies = []; // Clear
+            }
+            lastTime = performance.now();
+        }
+
+        // --- メインループ ---
+        function loop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            if(state === 'game') updateGame(dt);
+            if(state === 'game') drawGame();
+            
+            requestAnimationFrame(loop);
+        }
+
+        function updateGame(dt) {
+            game.tick += dt;
+            game.time -= dt;
+
+            // Stats Calc
+            const eq = currentUser.data.equip;
+            let p = 1.0, f = 2.0, size = 10;
+            
+            // Gear Base
+            [eq.head, eq.body, eq.legs].forEach(eid => {
+                if(eid) {
+                    const g = GEAR_DATA[eid];
+                    if(g.p) p += g.p;
+                    if(g.f) f += g.f;
+                    if(g.size) size *= g.size;
+                }
+            });
+            // Skills
+            if(game.skills.growth_p) p += 0.0075 * Math.floor(game.tick/10);
+            const cdMult = game.skills.cd_cut ? 0.97 : 1.0;
+            if(game.skills.lavender && (game.tick % 9 < 1)) f *= 3;
+            if(game.skills.dragon_buff && (game.tick % 5 < 1)) p *= 1.5;
+            if(game.skills.king_buff && (game.tick % 25 < 5)) { p *= 2; f *= 2; }
+            
+            // Shop Passive
+            p += game.shop.atk * 0.25;
+            f += game.shop.spd * 0.1;
+            size *= Math.pow(1.1, game.shop.size);
+
+            // Active Buffs
+            if(game.shop.rose) { // Rose
+                const isSuper = game.shop.s_rose;
+                const dur = isSuper ? 3.5 : 3;
+                const mul = isSuper ? 3.5 : 2;
+                if(game.tick % 8 < dur) {
+                    p *= mul;
+                    game.timers.rose = 1; // Visual flag
+                } else game.timers.rose = 0;
+            }
+
+            // --- Player Shot ---
+            game.timers.shot += dt;
+            if(game.timers.shot >= (1/f) * cdMult) {
+                game.timers.shot = 0;
+                let shots = [0];
+                if(game.shop.triple) shots = [-20, 0, 20];
+                else if(game.shop.double) shots = [-15, 15];
+
+                shots.forEach(off => {
+                    const isCrit = (!game.shop.bh && Math.random() < 0.25);
+                    const isSCrit = (!game.shop.bh && !isCrit && game.shop.s_crit && Math.random() < 0.3);
+                    const isBH = (game.shop.bh && Math.random() < 0.04);
+                    const isPoison = (game.shop.poison && Math.random() < 0.3);
+                    const isFreeze = (!isPoison && game.shop.freeze && Math.random() < 0.1);
+
+                    game.bullets.push({
+                        x: cvs.width/2 + off, y: cvs.height - 50,
+                        w: size, h: size*1.5,
+                        vx: 0, vy: -800,
+                        p: p,
+                        crit: isCrit, sCrit: isSCrit, bh: isBH,
+                        poison: isPoison, sPoison: game.shop.s_poison,
+                        freeze: isFreeze,
+                        pierce: game.shop.pierce,
+                        hits: [] // for pierce
+                    });
+                });
+            }
+
+            // --- Special Skills ---
+            // Water Tank (5s -5%)
+            if(game.skills.water && game.tick % 5 < dt) {
+                game.bullets.push({ x:cvs.width/2, y:cvs.height-50, w:30, h:30, vy:-400, type:'water' });
+            }
+            // King Legs (7s AOE)
+            if((game.skills.king_bomb || game.skills.super_king_bomb) && game.tick % 7 < dt) {
+                const dmgPct = game.skills.super_king_bomb ? 0.15 : 0.10;
+                damageAll(0, dmgPct, true); // true = visual
+            }
+            // Bite
+            if(game.shop.bite && game.tick % 5 < dt) {
+                const isSuper = game.shop.s_bite;
+                const dmg = isSuper ? 50 : 5;
+                const pct = isSuper ? 0.4 : 0;
+                damageOneRandom(dmg, pct, 'gabu');
+            }
+            // Missile
+            if(game.shop.missile && game.tick % 4 < dt) {
+                const isSuper = game.shop.s_missile;
+                // Target random enemy
+                let targets = game.boss ? [game.boss] : game.enemies;
+                if(targets.length) {
+                    const t = targets[Math.floor(Math.random()*targets.length)];
+                    game.effects.push({
+                        type: 'warning', x: t.x+t.w/2, y: t.y+t.h/2, life: 1.0,
+                        isNuke: isSuper
+                    });
+                }
+            }
+            // Beam
+            if(game.shop.beam) {
+                const isSuper = game.shop.s_beam;
+                const dur = isSuper ? 3.5 : 2.0;
+                if(game.tick % 7 < dur) {
+                    const dmg = (isSuper ? 3 : 0.5) * 10 * dt; // per sec approx
+                    const pct = isSuper ? 0.008 : 0;
+                    const bw = isSuper ? 60 : 30;
+                    // Hit check rect center
+                    const rect = { x: cvs.width/2 - bw/2, y:0, w:bw, h:cvs.height };
+                    checkAreaDamage(rect, dmg, pct);
+                    game.timers.beam = isSuper ? 2 : 1; // 1=blue, 2=gold
+                } else game.timers.beam = 0;
+            }
+            // Wave
+            if(game.shop.wave && game.tick % 6 < dt) {
+                const isSuper = game.shop.s_wave;
+                game.bullets.push({
+                    x: 0, y: cvs.height, w: cvs.width, h: 50, vy: -600,
+                    type: 'wave',
+                    dmg: isSuper ? 40 : 4,
+                    pct: isSuper ? 0.15 : 0.05
+                });
+            }
+            // Laser
+            if(game.shop.laser) {
+                const isSuper = game.shop.s_laser;
+                const dmg = isSuper ? 50 : 4;
+                const pct = isSuper ? 0.1 : 0;
+                // Only hits once per spawn logic usually, but let's make it hit passing enemies
+                // For simplicity: instant hit on enemies in center Y range
+                const targets = game.boss ? [game.boss] : game.enemies;
+                targets.forEach(e => {
+                    if(!e.laserHit && Math.abs((e.y+e.h/2) - cvs.height/2) < 20) {
+                        e.hp -= dmg + (e.maxHp * pct);
+                        e.laserHit = true;
+                        addDmgEff(e);
+                    }
+                });
+            }
+            // Eternity
+            if(game.shop.eternity) {
+                const targets = game.boss ? [game.boss] : game.enemies;
+                const cx = cvs.width/2, cy = cvs.height/2;
+                targets.forEach(e => {
+                    const ex = e.x+e.w/2, ey = e.y+e.h/2;
+                    // Zone radius approx 150
+                    if((ex-cx)*(ex-cx) + (ey-cy)*(ey-cy) < 150*150) {
+                        e.hp -= (4 + e.maxHp * 0.008) * 10 * dt; // per 0.1s rate
+                    }
+                });
+                if(game.boss && game.tick % 3 < dt) {
+                    // Boss logic for eternity hand
+                    game.bullets.push({
+                        x:cx, y:cy, w:20, h:20,
+                        vx:(game.boss.x-cx), vy:(game.boss.y-cy), // vector
+                        type:'eternity_shot', dmg: game.boss.maxHp*0.03
+                    });
+                }
+            }
+
+            // --- Move & Collisions ---
+            // Bullets
+            for(let i=game.bullets.length-1; i>=0; i--) {
+                const b = game.bullets[i];
+                b.x += (b.vx||0)*dt;
+                b.y += b.vy*dt;
+                
+                // Out
+                if(b.y < -100 || b.y > cvs.height+100) { game.bullets.splice(i,1); continue; }
+                
+                // Hit
+                let hit = false;
+                const targets = game.boss ? [game.boss] : game.enemies;
+                for(let t of targets) {
+                    if(b.x < t.x+t.w && b.x+b.w > t.x && b.y < t.y+t.h && b.y+b.h > t.y) {
+                        if(b.hits && b.hits.includes(t)) continue; // pierce check
+                        
+                        // Special Bullets
+                        if(b.type === 'water') { t.hp -= t.maxHp*0.05; }
+                        else if(b.type === 'wave') { t.hp -= b.dmg + t.maxHp*b.pct; hit=true; } // Wave destroys? No prompt says multihit no.
+                        else if(b.type === 'eternity_shot') { t.hp -= b.dmg; hit=true; }
+                        else {
+                            // Normal Shot
+                            if(b.bh) {
+                                if(t === game.boss) t.hp -= t.maxHp*0.05;
+                                else t.hp = 0;
+                            } else {
+                                let dmg = b.p;
+                                if(b.crit) dmg *= 3;
+                                if(b.sCrit) dmg *= 4;
+                                if(game.skills.boss_killer && t === game.boss) dmg *= 1.1;
+                                t.hp -= dmg;
+                            }
+                            // Status
+                            if(b.poison) { t.poison = 5.0; t.sPoison = b.sPoison; }
+                            if(b.freeze && !t.poison) { t.freeze = 0.8; }
+                        }
+                        
+                        addDmgEff(t);
+                        if(b.pierce) b.hits.push(t);
+                        else if(!b.type) hit = true; // Normal destroys
+                    }
+                }
+                if(hit) game.bullets.splice(i,1);
+            }
+
+            // Enemies
+            const grav = game.shop.grav ? (game.shop.s_grav ? 0.4 : 0.6) : 1.0;
+            const targets = game.boss ? [game.boss] : game.enemies;
+            targets.forEach(e => {
+                // Status Update
+                if(e.stop > 0) e.stop -= dt;
+                else if(e.freeze > 0) e.freeze -= dt;
+                else {
+                    let spd = (100 + game.phase*5);
+                    if(game.shop.grav && e.y > cvs.height*0.6) spd *= grav;
+                    if(game.shop.stop_time && game.tick%9<1) spd = 0; // Platinum Crown check
+                    
+                    if(e === game.boss) {
+                        e.x += e.dir * 100 * dt;
+                        if(e.x < 0 || e.x > cvs.width-e.w) e.dir *= -1;
+                    } else {
+                        e.y += spd * dt;
+                    }
+                }
+
+                // Poison Dmg
+                if(e.poison > 0) {
+                    e.poison -= dt;
+                    let pdmg = 0.1 * 10 * dt; // base
+                    if(e.sPoison) {
+                         if(e === game.boss) pdmg = 0; // Boss immune to HP cut? Prompt: "Boss invalid" -> assuming immune to HP% cut or total poison? "Boss invalid" usually means immune. Let's say immune to HP% cut.
+                         else pdmg = (1 + e.maxHp*0.01) * 10 * dt;
+                    } else {
+                        pdmg += e.maxHp*0.001 * 10 * dt;
+                    }
+                    e.hp -= pdmg;
+                }
+                
+                // Game Over
+                if(e.y > cvs.height - 50) {
+                    if(game.skills.revive && !game.timers.revived) {
+                        game.timers.revived = true;
+                        game.enemies = []; // Wipe
+                        game.effects.push({type:'text', x:cvs.width/2, y:cvs.height/2, text:'VENUS REVIVE!', life:2});
+                    } else {
+                        endGame();
+                    }
+                }
+            });
+
+            // Spawn
+            if(!game.boss && game.time > 0) {
+                game.timers.spawn -= dt;
+                if(game.timers.spawn <= 0) {
+                    game.timers.spawn = 1.5;
+                    const hp = 5 * Math.pow(1.2, game.phase);
+                    game.enemies.push({
+                        x: Math.random()*(cvs.width-40), y: -50, w: 40, h: 40,
+                        hp: hp, maxHp: hp, poison:0, freeze:0, laserHit:false
+                    });
+                }
+            }
+
+            // Cleanup Dead
+            for(let i=game.enemies.length-1; i>=0; i--) {
+                if(game.enemies[i].hp <= 0) {
+                    killEnemy(game.enemies[i]);
+                    game.enemies.splice(i,1);
+                }
+            }
+            if(game.boss && game.boss.hp <= 0) {
+                killEnemy(game.boss);
+                game.boss = null;
+                game.phase++;
+                openShop();
+            }
+            
+            // Phase End
+            if(!game.boss && game.time <= 0 && game.enemies.length === 0) {
+                game.phase++;
+                openShop();
+            }
+
+            // Effects Cleanup (Fixing the Teeth Bug)
+            // Using explicit filter to ensure removal
+            game.effects.forEach(e => {
+                e.life -= dt;
+                // Warnings trigger explosion at 0
+                if(e.type === 'warning' && e.life <= 0) {
+                    // Explode
+                    const mult = e.isNuke ? 2.5 : 2.0;
+                    const radius = 40 * mult;
+                    const fixedDmg = e.isNuke ? 100 : 5;
+                    const pctDmg = e.isNuke ? 0.25 : 0.15;
+                    
+                    // Area Check
+                    const targets = game.boss ? [game.boss] : game.enemies;
+                    targets.forEach(t => {
+                        const dist = Math.hypot((t.x+t.w/2)-e.x, (t.y+t.h/2)-e.y);
+                        if(dist < radius + t.w/2) {
+                            if(t === game.boss) t.hp -= fixedDmg; // Boss reduced dmg rule
+                            else t.hp -= (fixedDmg + t.maxHp * pctDmg);
+                        }
+                    });
+                    // Explosion Visual
+                    game.effects.push({type:'boom', x:e.x, y:e.y, life:0.5, r:radius});
+                }
+            });
+            // !Important: Filter out dead effects
+            game.effects = game.effects.filter(e => e.life > 0 || (e.type === 'warning' && e.life > -0.1)); // Keep warning slightly for logic trigger above
+        }
+
+        // --- Helpers ---
+        function damageOneRandom(dmg, pct, effType) {
+            const targets = game.boss ? [game.boss] : game.enemies;
+            if(targets.length === 0) return;
+            const t = targets[Math.floor(Math.random()*targets.length)];
+            t.hp -= (dmg + t.maxHp * pct);
+            if(effType) game.effects.push({type:effType, x:t.x+t.w/2, y:t.y+t.h/2, life:1.0}); // Life 1.0s
+        }
+        function damageAll(dmg, pct, eff) {
+            const targets = game.boss ? [game.boss] : game.enemies;
+            targets.forEach(t => {
+                t.hp -= (dmg + t.maxHp * pct);
+                if(eff) game.effects.push({type:'boom', x:t.x+t.w/2, y:t.y+t.h/2, life:0.5, gold:true});
+            });
+        }
+        function checkAreaDamage(rect, dmg, pct) {
+            const targets = game.boss ? [game.boss] : game.enemies;
+            targets.forEach(t => {
+                if(t.x < rect.x+rect.w && t.x+t.w > rect.x && t.y < rect.y+rect.h && t.y+t.h > rect.y) {
+                    t.hp -= (dmg + t.maxHp * pct);
+                }
+            });
+        }
+        function killEnemy(e) {
+            let money = Math.min(e.maxHp * 10, 3000); // 3000 cap
+            if(e === game.boss) money = Math.min(e.maxHp * 20, 10000); // Boss bonus
+            game.money += money;
+            currentUser.data.money += money; // achievement total
+            currentUser.data.kills++;
+            checkAchieve();
+        }
+        function addDmgEff(e) {
+            // optional: hit flash or particles
+        }
+        function endGame() {
+            if(game.money > currentUser.data.hiScore) currentUser.data.hiScore = game.money;
+            if(game.phase > currentUser.data.maxPhase) currentUser.data.maxPhase = game.phase;
+            saveData();
+            alert(`GAME OVER\nPhase: ${game.phase}\nEarned: ¥${Math.floor(game.money)}`);
+            showScreen('menu-screen');
+            updateMenuUI();
+            state = 'menu';
+        }
+
+        // --- Drawing ---
+        function drawGame() {
+            // BG
+            ctx.fillStyle = game.timers.rose ? (game.shop.s_rose ? '#400' : '#211') : '#000';
+            ctx.fillRect(0, 0, cvs.width, cvs.height);
+
+            // Eternity Zone (Bottom Layer)
+            if(game.shop.eternity) {
+                const t = Date.now() * 0.002;
+                const cx = cvs.width/2, cy = cvs.height/2;
+                ctx.save();
+                ctx.translate(cx, cy);
+                // Vortex
+                for(let i=0; i<20; i++) {
+                    const r = 150 + Math.sin(t*5 + i)*10;
+                    const a = t + i * (Math.PI/10);
+                    ctx.fillStyle = `rgba(${150+i*5}, 0, 0, 0.3)`;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a)*r, Math.sin(a)*r, 5+i, 0, Math.PI*2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Gravity Zone
+            if(game.shop.grav) {
+                const isSuper = game.shop.s_grav;
+                ctx.fillStyle = isSuper ? 'rgba(0,0,100,0.4)' : 'rgba(0,50,150,0.2)';
+                ctx.fillRect(0, cvs.height*0.6, cvs.width, cvs.height*0.4);
+            }
+
+            // Laser (Continuous)
+            if(game.shop.laser) {
+                const isSuper = game.shop.s_laser;
+                const y = cvs.height/2;
+                ctx.save();
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = isSuper ? '#f50' : '#0ff';
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, y-1, cvs.width, 2); // Thin core
+                ctx.fillStyle = isSuper ? 'rgba(255,50,0,0.3)' : 'rgba(0,255,255,0.3)';
+                ctx.fillRect(0, y-10, cvs.width, 20); // Glow
+                ctx.restore();
+            }
+
+            // Enemies
+            const targets = game.boss ? [game.boss] : game.enemies;
+            targets.forEach(e => {
+                ctx.fillStyle = (e === game.boss) ? '#f04' : '#0f0';
+                if(e.poison > 0) ctx.fillStyle = '#d0d';
+                if(e.freeze > 0) ctx.fillStyle = '#0dd';
+                ctx.fillRect(e.x, e.y, e.w, e.h);
+                // Boss HP Bar
+                if(e === game.boss) {
+                    ctx.fillStyle = 'red';
+                    ctx.fillRect(e.x, e.y-10, e.w, 5);
+                    ctx.fillStyle = '#0f0';
+                    ctx.fillRect(e.x, e.y-10, e.w*(Math.max(0,e.hp)/e.maxHp), 5);
+                }
+            });
+
+            // Player
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(cvs.width/2 - 25, cvs.height - 50, 50, 50);
+
+            // Beam
+            if(game.timers.beam) {
+                const isGold = game.timers.beam === 2;
+                ctx.save();
+                ctx.fillStyle = isGold ? 'rgba(255,215,0,0.6)' : 'rgba(0,100,255,0.6)';
+                const bw = isGold ? 60 : 30;
+                ctx.fillRect(cvs.width/2 - bw/2, 0, bw, cvs.height);
+                ctx.restore();
+            }
+
+            // Bullets
+            game.bullets.forEach(b => {
+                if(b.type === 'wave') {
+                    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+                    ctx.beginPath(); ctx.arc(cvs.width/2, b.y, cvs.width/2, Math.PI, 0); ctx.stroke();
+                } else if(b.type === 'eternity_shot') {
+                    ctx.fillStyle = '#900';
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 10, 0, Math.PI*2); ctx.fill();
+                } else if(b.type === 'water') {
+                    ctx.fillStyle = '#0af';
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 15, 0, Math.PI*2); ctx.fill();
+                } else {
+                    ctx.fillStyle = b.crit ? '#f00' : (b.sCrit ? '#800' : '#fff');
+                    if(b.bh) { ctx.fillStyle = '#000'; ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+                    ctx.fillRect(b.x, b.y, b.w, b.h);
+                    if(b.poison) { ctx.strokeStyle='#a0a'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+                    if(b.freeze) { ctx.strokeStyle='#0ff'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+                }
+            });
+
+            // Effects
+            game.effects.forEach(e => {
+                if(e.type === 'gabu') {
+                    ctx.font = '30px serif'; ctx.textAlign='center';
+                    // Lifeに応じて少し動かす
+                    const off = (1.0 - e.life) * 10;
+                    ctx.fillText('🦷', e.x - 15 + off, e.y);
+                    ctx.fillText('🦷', e.x + 15 - off, e.y);
+                } else if(e.type === 'boom') {
+                    ctx.fillStyle = e.gold ? `rgba(255,200,0,${e.life})` : `rgba(255,50,0,${e.life*2})`;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, (e.r || 50) * (1-e.life), 0, Math.PI*2);
+                    ctx.fill();
+                } else if(e.type === 'warning') {
+                    ctx.fillStyle = `rgba(255,0,0,0.4)`;
+                    ctx.beginPath();
+                    ctx.arc(e.x, e.y, (e.isNuke?100:80) * (1-e.life), 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#f00';
+                    ctx.beginPath(); ctx.arc(e.x, e.y, (e.isNuke?100:80), 0, Math.PI*2); ctx.stroke();
+                } else if(e.type === 'text') {
+                    ctx.fillStyle = '#fff'; ctx.font='20px sans-serif'; ctx.textAlign='center';
+                    ctx.fillText(e.text, e.x, e.y);
+                }
+            });
+
+            // HUD
+            document.getElementById('hud-money').innerText = `¥${Math.floor(game.money)}`;
+            document.getElementById('hud-time').innerText = Math.ceil(game.time);
+            document.getElementById('hud-phase').innerText = `PHASE: ${game.phase}`;
+        }
+    </script>
+</body>
+</html>
